@@ -309,3 +309,19 @@ fn compare_solution_with_baseline() {
         100.0 * (baseline - candidate) / baseline
     );
 }
+
+#[test]
+fn dispatch_reserves_budget_before_start() {
+    let task = Task {
+        id: 1,
+        kind: TaskKind::Cpu,
+        duration_ms: 20,
+        cpu_cost: 35,
+    };
+    let mut counters = Counters::default();
+
+    Solution::on_dispatch(&mut counters, &task);
+
+    assert_eq!(counters.started, 0);
+    assert_eq!(counters.cpu_reserved, 35);
+}
