@@ -344,3 +344,39 @@ fn workers_execute_jobs_concurrently() {
     });
     assert!(any_overlap, "expected two workers' execution times to overlap");
 }
+
+#[test]
+fn first_fit_skips_a_job_that_does_not_fit() {
+    let mut solution = Solution::default();
+    for (id, kind, cpu_cost) in [
+        (1, TaskKind::Cpu, 35),
+        (2, TaskKind::Io, 10),
+        (3, TaskKind::Io, 10),
+    ] {
+        solution.push(WaitingTask {
+            task: Task {
+                id,
+                kind,
+                duration_ms: 20,
+                cpu_cost,
+            },
+            arrived_at: Duration::ZERO,
+        });
+    }
+
+    let limited = Capacity {
+        slots: 1,
+        budget: 30,
+    };
+    let job = solution.pop(limited, Duration::ZERO).unwrap();
+    assert_eq!(job.task.id, 2);
+    assert_eq!(solution.len(), 2);
+
+    let enough = Capacity {
+        slots: 1,
+        budget: 35,
+    };
+    assert_eq!(solution.pop(enough, Duration::ZERO).unwrap().task.id, 1);
+    assert_eq!(solution.pop(enough, Duration::ZERO).unwrap().task.id, 3);
+    assert!(solution.is_empty());
+}
