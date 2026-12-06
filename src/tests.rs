@@ -380,3 +380,47 @@ fn first_fit_skips_a_job_that_does_not_fit() {
     assert_eq!(solution.pop(enough, Duration::ZERO).unwrap().task.id, 3);
     assert!(solution.is_empty());
 }
+
+#[test]
+fn limits_bypasses_until_the_oldest_job_dispatches() {
+    let mut solution = Solution::default();
+    for id in 1..=9 {
+        let (kind, cpu_cost) = if id <= 2 {
+            (TaskKind::Cpu, 35)
+        } else {
+            (TaskKind::Io, 10)
+        };
+        solution.push(WaitingTask {
+            task: Task {
+                id,
+                kind,
+                duration_ms: 20,
+                cpu_cost,
+            },
+            arrived_at: Duration::ZERO,
+        });
+    }
+
+    let limited = Capacity {
+        slots: 1,
+        budget: 30,
+    };
+    for expected_id in 3..=8 {
+        assert_eq!(
+            solution.pop(limited, Duration::ZERO).unwrap().task.id,
+            expected_id
+        );
+    }
+    assert!(solution.pop(limited, Duration::ZERO).is_none());
+    assert_eq!(solution.len(), 3);
+
+    let enough = Capacity {
+        slots: 1,
+        budget: 35,
+    };
+    assert_eq!(solution.pop(enough, Duration::ZERO).unwrap().task.id, 1);
+    // The second CPU job gets its own bypass allowance when it reaches the front.
+    assert_eq!(solution.pop(limited, Duration::ZERO).unwrap().task.id, 9);
+    assert_eq!(solution.pop(enough, Duration::ZERO).unwrap().task.id, 2);
+    assert!(solution.is_empty());
+}

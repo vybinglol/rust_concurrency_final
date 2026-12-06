@@ -7,10 +7,13 @@ use crate::client::recording::{Counters, TaskRecord};
 use crate::client::workload::{CPU_BUDGET, NUM_WORKERS, Task};
 use crate::engine::Pool;
 
-/// Dispatches the oldest waiting job that fits the available capacity.
+const MAX_FRONT_BYPASSES: usize = 6;
+
+/// Uses First Fit while limiting how often the oldest waiting job is bypassed.
 #[derive(Default)]
 pub(crate) struct Solution {
     q: VecDeque<WaitingTask>,
+    front_bypasses: usize,
 }
 
 impl Policy for Solution {
@@ -23,8 +26,19 @@ impl Policy for Solution {
             return None;
         }
 
-        let index = self.q.iter().position(|job| free.fits(job))?;
-        self.q.remove(index)
+        if free.fits(self.q.front()?) {
+            self.front_bypasses = 0;
+            return self.q.pop_front();
+        }
+
+        if self.front_bypasses >= MAX_FRONT_BYPASSES {
+            return None;
+        }
+
+        let later_index = self.q.iter().skip(1).position(|job| free.fits(job))?;
+        let job = self.q.remove(later_index + 1)?;
+        self.front_bypasses += 1;
+        Some(job)
     }
 
     fn len(&self) -> usize {

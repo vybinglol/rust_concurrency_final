@@ -170,3 +170,39 @@ After running it two more times, First Fit took longer to complete the workload 
 The repeated slowdowns is why the next experiment will limit how many times later jobs
 can bypass the oldest waiting job.
 
+## Cycle 5 — Limit how often a job can be bypassed
+
+### Problem
+
+First Fit let cheaper jobs run sooner, but the CPU jobs wait longer and all three 
+workloads took longer to finish than with the FIFO baseline.
+
+### Discourse
+
+I wanted to keep using any leftover space while giving the oldest job a chance to run.
+So a replay of the three workloads shows that allowing six bypasses was worth testing.
+The relaese benchmark will show the limit performs in the actual program.
+
+### Implementation
+
+Tracked how many jobs bypass to the front of the queue. After six bypasses the 
+schedueler waits for enough space to dispatch the older job. The counter resets
+when the jobs is dispatched.
+
+
+### Testing and results
+
+- Run 1: FIFO finished in 41.998 s. The six-bypass policy finished in
+  37.762 s, saving 4.236 s.
+- Mean Io wait fell from 10.955 s to 8.273 s. Mean Cpu wait fell from
+  10.710 s to 8.775 s.
+- Run 2: FIFO finished in 40.390 s. The six-bypass policy finished in
+  37.182 s, saving 3.208 s.
+
+### Conclusions
+
+The six-bypass policy completed all jobs faster than the FIFO on both workloads.
+
+# Overall Thoughts
+
+I mean it was pretty fun seeing how everything in taught in the class overall was put to use, I did need a lot of help throughout the project and I wanted to try a lot more techniques but not only do I not have time, I also don't know that many, it was pretty fun testing everything makes it feel like I actually am testing something important. The First Fit scheduling alothough pretty basic actually did work pretty well, and of course the problems that needed solving in the beginning were pretty simple to figure out with the wording of the README and everything made it pretty easy to figure out, but I think if I had to just come in the repo and figure it out myself it would've been pretty hard not gonna lie. I didn't document my thoughts that well, I think mainly because this is such a newer topic for me that I didn't get a chance to really get my thoughts on paper as much as the midterm but still tried my best. I really hope I did everything right, and will def continue learning rust, especially considering anthropic and many companies are moving to rust.
