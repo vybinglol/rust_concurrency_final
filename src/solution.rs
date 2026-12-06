@@ -64,30 +64,37 @@ impl Solution {
         queue_empty && arrivals_closed
     }
 
-    // every worker grabs the next job and runs it. while let is shorter than a loop
-    // and the lock is only held for like a nanosecond while it grabs the job
     pub(crate) fn run_worker(
-        w: usize,
-        rx: Arc<Mutex<mpsc::Receiver<WaitingTask>>>,
-        p: Arc<Pool>,
+        worker_id: usize,
+        receiver: Arc<Mutex<mpsc::Receiver<WaitingTask>>>,
+        pool: Arc<Pool>,
     ) -> Vec<TaskRecord> {
-        let mut v = Vec::new();
-        while let Ok(x) = rx.lock().unwrap().recv() {
-            let t = x.task;
-            let a = p.start_task(w, &t);
-            t.run();
-            let b = p.finish_task(w, &t);
-            v.push(TaskRecord {
-                id: t.id,
-                kind: t.kind,
-                worker_id: w,
-                cpu_cost: t.cpu_cost,
-                requested_duration_ms: t.duration_ms,
-                arrival: x.arrived_at,
-                start: a - p.origin(),
-                finish: b - p.origin(),
+        let mut records = Vec::new();
+        loop {
+            // Release the receiver lock before starting the job.
+            let next_job = {
+                let receiver = receiver.lock().unwrap();
+                receiver.recv()
+            };
+            let Ok(job) = next_job else {
+                break;
+            };
+
+            let task = job.task;
+            let start = pool.start_task(worker_id, &task);
+            task.run();
+            let finish = pool.finish_task(worker_id, &task);
+            records.push(TaskRecord {
+                id: task.id,
+                kind: task.kind,
+                worker_id,
+                cpu_cost: task.cpu_cost,
+                requested_duration_ms: task.duration_ms,
+                arrival: job.arrived_at,
+                start: start - pool.origin(),
+                finish: finish - pool.origin(),
             });
         }
-        v
+        records
     }
 }

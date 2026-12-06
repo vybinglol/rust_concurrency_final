@@ -325,3 +325,22 @@ fn dispatch_reserves_budget_before_start() {
     assert_eq!(counters.started, 0);
     assert_eq!(counters.cpu_reserved, 35);
 }
+
+#[test]
+fn workers_execute_jobs_concurrently() {
+    let mut jobs = tasks(4, 10);
+    for job in &mut jobs {
+        job.duration_ms = 100;
+    }
+    let result = run_tasks(jobs, Duration::ZERO);
+
+    assert_eq!(result.tasks.len(), 4);
+    let any_overlap = result.tasks.iter().enumerate().any(|(index, first)| {
+        result.tasks[index + 1..].iter().any(|second| {
+            first.worker_id != second.worker_id
+                && first.start < second.finish
+                && second.start < first.finish
+        })
+    });
+    assert!(any_overlap, "expected two workers' execution times to overlap");
+}

@@ -60,3 +60,31 @@ Both quiet-gap tests passed: `engine::tests::gap` and
 `workers_accept_tasks_when_arrivals_are_slower_than_processing`.
 These checks confirm that the manager still accepts jobs after earlier
 jobs have finished.
+
+## Cycle 3 — Let workers run concurrently
+
+### Problem
+The worker loop holds the shared reciever lock while running each job.
+Other workers have to wait for that job to finish before reciving one.
+
+### Discourse
+
+Workers need the lock to recive a job from the shared channel. Once a worker already 
+has a job it can run it indepndentyl. Releasing the lock at that point gives another a chance
+to pick up a job while the first one runs.
+
+Workers need the lock to receive a job from the shared channel. Once
+a worker has its job, it can run it independently. Releasing the lock
+at that point lets another worker pick up a job while the first one runs.
+
+### Implementation
+Scoped the reciver lock to a single recieve. Also added a regression test that checks
+whether jobs on two different workess overlap in time.
+
+Scoped the receiver lock to a single receive. Added a regression test
+that checks whether jobs on two different workers overlap in time.
+
+### Testing and results
+
+- `cargo test workers_execute_jobs_concurrently`: test result: ok. 1 passed; 0 failed; 0 ignored;
+- `cargo test --all-targets`: test result: ok. 19 passed; 0 failed; 1 ignored;
